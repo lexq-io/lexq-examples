@@ -1,11 +1,16 @@
 package io.lexq.example;
 
-import io.lexq.example.LexqClient.ExecutionResult;
+import io.lexq.sdk.DecisionResult;
+import io.lexq.sdk.ExecuteRequest;
+import io.lexq.sdk.ExecuteResult;
+import io.lexq.sdk.FallbackResult;
+import io.lexq.sdk.LexqClient;
+import io.lexq.sdk.LexqException;
+import io.lexq.sdk.Reason;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,50 +28,68 @@ public class PricingController {
     private static final Logger log = LoggerFactory.getLogger(PricingController.class);
 
     private final LexqClient lexq;
+    private final String groupId;
 
-    PricingController(LexqClient lexq) {
+    PricingController(LexqClient lexq, LexqProperties props) {
         this.lexq = lexq;
+        this.groupId = props.groupId();
     }
 
     @PostMapping("/price")
-    public PriceResponse price(@RequestBody PriceRequest request) {
+    public ResponseEntity<?> price(@RequestBody PriceRequest request) {
         // Facts the deployed policy expects. See GET /groups/{id}/requirements.
         //
         // Built with put, not Map.of: Map.of rejects null values, so one absent request
         // field would throw a NullPointerException here and LexQ would never be called.
         // Omit what is missing and let the engine answer instead. P-015 names exactly
-        // which required facts were absent.
+        // which required facts were absent. The client sends null as null, and a
+        // condition on null does not match: an order sent with "paymentAmount": null
+        // would get 200 and a finalPrice of null. So a null field is left out too.
         Map<String, Object> facts = new LinkedHashMap<>();
         if (request.paymentAmount() != null) facts.put("paymentAmount", request.paymentAmount());
         if (request.customerTier() != null) facts.put("customerTier", request.customerTier());
 
-        // Idempotency: a retry of the same order will not execute twice.
-        ExecutionResult result = lexq.evaluate(facts, request.orderId());
+        ExecuteRequest.Builder call = ExecuteRequest.builder(facts);
+        if (request.orderId() != null) {
+            // Idempotency: when LexQ already priced this order successfully, a retry
+            // with the same key and the same facts within 24 hours returns that decision
+            // instead of running the rules again. Without a key, the client makes one for
+            // this call, which only its own retries share.
+            call.idempotencyKey(request.orderId());
+        }
+
+        // What this service does when it cannot get LexQ's decision. It does not price an
+        // order without LexQ, so the fallback picks the error status to answer with. A
+        // checkout that can go ahead without a discount would return the amount it was
+        // sent instead.
+        ExecuteResult<HttpStatus> result =
+                lexq.execute(groupId, call.build(), PricingController::failureStatus);
+
+        if (result instanceof FallbackResult<HttpStatus> fallback) {
+            LexqException error = fallback.error();
+            log.error("rule evaluation failed", error);
+
+            // Surface the code. It is the stable identifier callers and dashboards branch
+            // on; the message is not.
+            Map<String, String> body = new LinkedHashMap<>();
+            body.put("error", "rule evaluation failed");
+            error.errorCode().ifPresent(code -> body.put("lexqErrorCode", code));
+            return ResponseEntity.status(fallback.value()).body(body);
+        }
+        DecisionResult<HttpStatus> decision = (DecisionResult<HttpStatus>) result;
 
         // Correlate LexQ's audit trail with the order: store traceId next to the
         // record so the exact rules that priced it can be looked up later.
-        log.info("order {} priced, LexQ traceId {}", request.orderId(), result.traceId());
+        log.info("order {} priced, LexQ traceId {}", request.orderId(), decision.traceId());
 
-        // A fact only appears in mutatedFacts if a rule changed it. No matching discount
-        // means no entry, and the amount the caller sent is already the final price.
-        BigDecimal finalPrice = money(
-                result.mutatedFacts().getOrDefault("paymentAmount", request.paymentAmount()));
+        // A fact appears in mutatedFacts only when a rule changed it. With no matching
+        // discount, the amount in inputFacts, as LexQ received it, is the final price.
+        // The client reads every number in the facts as a BigDecimal with the digits
+        // LexQ sent.
+        BigDecimal finalPrice = (BigDecimal) decision.mutatedFacts().getOrDefault(
+                "paymentAmount", decision.inputFacts().get("paymentAmount"));
 
-        return new PriceResponse(request.orderId(), finalPrice, result.traceId());
-    }
-
-    /**
-     * Reads a decision amount as {@code BigDecimal}, whatever JSON shape it arrived in.
-     *
-     * <p>Facts are typed {@code Object} on the wire, so a whole number deserializes to
-     * {@code Integer} and a decimal to {@code BigDecimal} (see the Jackson setting in
-     * application.yml). Passing either straight through would make the response type
-     * depend on whether a rule happened to match. Never convert through {@code double}:
-     * {@code BigDecimal.valueOf(d)} and {@code new BigDecimal(d)} both reintroduce the
-     * error this is here to avoid.
-     */
-    private static BigDecimal money(Object value) {
-        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
+        return ResponseEntity.ok(new PriceResponse(request.orderId(), finalPrice, decision.traceId()));
     }
 
     /**
@@ -74,43 +97,40 @@ public class PricingController {
      * LexQ's status classifies the failure and the error code names it. The full table
      * is at https://docs.lexq.io/api/execution#error-handling.
      */
-    @ExceptionHandler(LexqExecutionException.class)
-    public ResponseEntity<Map<String, String>> onLexqFailure(LexqExecutionException e) {
-        Integer lexqStatus = e.getHttpStatus();
-        HttpStatus status;
-        if (lexqStatus == null) {
-            // Never reached LexQ, or ran out of time. A genuine upstream problem.
-            status = HttpStatus.BAD_GATEWAY;
-        } else if (lexqStatus == 429 || "I-002".equals(e.getErrorCode())) {
+    private static HttpStatus failureStatus(LexqException error) {
+        if (error.reason() == Reason.INVALID_INPUT) {
+            // The client refused to send what this service passed to it, such as an empty
+            // order ID or one that a header cannot carry. Nothing reached LexQ, and the fix
+            // belongs in this service.
+            return HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        if (error.reason() != Reason.RESPONSE) {
+            // No answer from LexQ: the circuit breaker is open after repeated failures, so
+            // this call was not sent (BREAKER_OPEN), the call ran out of time (DEADLINE,
+            // TIMEOUT), or the connection failed or what came back was not valid HTTP
+            // (CONNECTION). A genuine upstream problem.
+            return HttpStatus.BAD_GATEWAY;
+        }
+        // LexQ answered, so the answer's status is there.
+        int status = error.status().orElseThrow();
+        if (status == 429 || error.errorCode().filter("I-002"::equals).isPresent()) {
             // C-007 rate limit, or I-002 same Idempotency-Key still in flight. Transient.
             //
             // Branch on the code, not the status: I-001 and I-002 are both 409 and their
             // correct handling is opposite. I-002 says "try again later"; I-001 says the
             // key is already spent, so retrying it forever returns the same 409.
-            // A duplicate of an identical request never lands here at all. LexQ replays
-            // the original response with 200 and the same traceId.
-            status = HttpStatus.SERVICE_UNAVAILABLE;
-        } else if (lexqStatus < 500) {
-            // LexQ rejected this service's request, for example a missing fact (P-015), a
-            // malformed body (C-001) or a group with no deployed version (P-019). Retrying
-            // it unchanged fails the same way. The fix belongs in this service, so do not
-            // report it as an upstream outage.
-            status = HttpStatus.INTERNAL_SERVER_ERROR;
-        } else {
-            status = HttpStatus.BAD_GATEWAY;
+            // An identical request never gets I-001: within 24 hours of the first one's
+            // success, LexQ replays that response with 200 and the same traceId.
+            return HttpStatus.SERVICE_UNAVAILABLE;
         }
-
-        log.error("rule evaluation failed: lexqStatus={} errorCode={}",
-                lexqStatus, e.getErrorCode(), e);
-
-        // Surface the code. It is the stable identifier callers and dashboards branch on;
-        // the message is not.
-        Map<String, String> body = new LinkedHashMap<>();
-        body.put("error", "rule evaluation failed");
-        if (e.getErrorCode() != null) {
-            body.put("lexqErrorCode", e.getErrorCode());
+        if (status >= 500) {
+            return HttpStatus.BAD_GATEWAY;
         }
-        return ResponseEntity.status(status).body(body);
+        // LexQ rejected this service's request, for example a missing fact (P-015), a
+        // malformed body (C-001) or a group with no deployed version (P-019). Retrying
+        // it unchanged fails the same way. The fix belongs in this service, so do not
+        // report it as an upstream outage.
+        return HttpStatus.INTERNAL_SERVER_ERROR;
     }
 
     public record PriceRequest(String orderId, BigDecimal paymentAmount, String customerTier) {}

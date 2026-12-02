@@ -33,8 +33,8 @@ When you port this code, keep the [Porting Contract](../README.md#porting-contra
    `finalPrice` is whatever your deployed rules produced. The
    [quickstart](https://docs.lexq.io/quickstart) policy takes 10% off any order of
    100000 or more, so it returns 135000 for 150000. The SDK reads every number in the
-   decision as a `Decimal`, and `finalPrice` keeps every digit LexQ sent, even more
-   than a JavaScript number holds. When no rule matches, `mutatedFacts` comes back
+   decision's facts as a `Decimal`, and `finalPrice` keeps every digit LexQ sent, even
+   more than a JavaScript number holds. When no rule matches, `mutatedFacts` comes back
    empty and the amount you sent is returned unchanged.
 
    When the policy needs a fact this service did not send, you get LexQ's error

@@ -27,12 +27,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
-        <!-- The auto-configured RestClient.Builder that LexqClient takes.
-             spring-boot-starter-webmvc does not include it, and without it the
-             application compiles but fails at startup. -->
+        <!-- LexQ's Java client. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-restclient</artifactId>
+            <groupId>io.lexq</groupId>
+            <artifactId>lexq-sdk</artifactId>
+            <version>0.1.0</version>
         </dependency>
     </dependencies>
 

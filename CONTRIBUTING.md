@@ -1,7 +1,7 @@
 # Contributing
 
-These rules cover every change to this repository. What a port of the client must
-keep is in the [Porting Contract](README.md#porting-contract).
+These rules cover every change to this repository. What a port to another language
+must keep is in the [Porting Contract](README.md#porting-contract).
 
 - **Run every example before it lands.** Run it against a live tenant. Outputs pasted
   into READMEs and comments come from a real run, and the pull request says which run.

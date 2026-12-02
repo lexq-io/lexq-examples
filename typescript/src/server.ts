@@ -31,8 +31,10 @@ app.post("/price", async (req, res) => {
             paymentAmount: paymentAmount ?? undefined,
             customerTier: customerTier ?? undefined,
         },
-        // Idempotency: a retry of the same order won't execute twice. The client accepts
-        // only a string key, so an order ID sent as a JSON number is converted first.
+        // Idempotency: when LexQ already priced this order successfully, a retry with
+        // the same key and the same facts within 24 hours returns that decision instead
+        // of running the rules again. The client accepts only a string key, so an order
+        // ID sent as a JSON number is converted first.
         idempotencyKey: orderId == null ? undefined : String(orderId),
         // What this service does when it cannot get LexQ's decision. It does not price an
         // order without LexQ, so the fallback picks the error status to answer with. A
@@ -79,9 +81,10 @@ function failureStatus(error: LexqError): number {
         return 500;
     }
     if (error.reason !== "response") {
-        // No answer from LexQ: the call could not connect or ran out of time, or the
-        // circuit breaker is open after repeated failures, so this one was not sent. A
-        // genuine upstream problem.
+        // No answer from LexQ: the circuit breaker is open after repeated failures, so
+        // this call was not sent (breaker_open), the call ran out of time (deadline,
+        // timeout), or the connection failed or what came back was not valid HTTP
+        // (connection). A genuine upstream problem.
         return 502;
     }
     if (error.status === 429 || error.errorCode === "I-002") {
@@ -90,8 +93,8 @@ function failureStatus(error: LexqError): number {
         // Branch on the code, not the status: I-001 and I-002 are both 409 and their
         // correct handling is opposite. I-002 says "try again later"; I-001 says the
         // key is already spent, so retrying it forever returns the same 409.
-        // A duplicate of an identical request never lands here at all. LexQ replays
-        // the original response with 200 and the same traceId.
+        // An identical request never gets I-001: within 24 hours of the first one's
+        // success, LexQ replays that response with 200 and the same traceId.
         return 503;
     }
     if (error.status !== undefined && error.status >= 500) {

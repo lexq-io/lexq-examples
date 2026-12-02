@@ -1,13 +1,14 @@
 # LexQ integration example: Java (Spring Boot)
 
 A minimal backend service that calls the LexQ Execution API to price an
-order.
+order. It uses [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java), LexQ's
+Java client, which sets the time limits and retries temporary failures.
 
 When you port this code, keep the [Porting Contract](../README.md#porting-contract).
 
 ## Requirements
 
-- Java 17+
+- Java 17 or later
 
 The Maven Wrapper (`./mvnw`) is included, so a separate Maven install is not
 needed. The wrapper downloads Maven on first run.
@@ -29,14 +30,15 @@ needed. The wrapper downloads Maven on first run.
 
    The response carries the price LexQ returned and the trace handle for it:
 
-       {"orderId":"order-1","finalPrice":135000,"lexqTraceId":"6783994d-36f1-49af-a98e-c35279718f48"}
+       {"orderId":"order-1","finalPrice":135000,"lexqTraceId":"92ff4cdd-91ca-49c9-993a-846e4ce09b25"}
 
    `finalPrice` is whatever your deployed rules produced. The
    [quickstart](https://docs.lexq.io/quickstart) policy takes 10% off any order of
-   100000 or more, so it returns 135000 for 150000. Amounts are `BigDecimal` end to
-   end, so every digit the engine computed survives the trip, even in results too
-   long for a double. When no rule matches, `mutatedFacts` comes back empty and the
-   amount you sent is returned at the scale you sent it.
+   100000 or more, so it returns 135000 for 150000. The SDK reads every number in the
+   decision's facts as a `BigDecimal` with the digits LexQ sent, so `finalPrice` keeps
+   every digit the engine computed, even in results too long for a double. When no rule
+   matches, `mutatedFacts` comes back empty and the amount you sent is returned at the
+   scale you sent it.
 
    When the policy needs a fact this service did not send, you get LexQ's error
    code instead of a bare failure. Send the request again as `order-2`, so the
@@ -46,6 +48,9 @@ needed. The wrapper downloads Maven on first run.
 
 ## Where to look
 
-- `LexqClient.java`: the only file that talks to LexQ
-- `PricingController.java`: the pricing endpoint that uses it
+- `PricingServiceApplication.java`: creates one `LexqClient` for the service
+- `PricingController.java`: the pricing endpoint. The `fallback` it passes picks the
+  status to answer with when the call fails
 - `LexqProperties.java`: the three environment values, bound at startup
+- The `io.lexq:lexq-sdk` [README](https://github.com/lexq-io/lexq-sdk-java#readme): the
+  client's defaults and options
