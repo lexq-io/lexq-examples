@@ -53,8 +53,9 @@ public class PricingController {
         if (request.orderId() != null) {
             // Idempotency: when LexQ already priced this order successfully, a retry
             // with the same key and the same facts within 24 hours returns that decision
-            // instead of running the rules again. Without a key, the client makes one for
-            // this call, which only its own retries share.
+            // instead of running the rules again, unless a fault on LexQ's side keeps
+            // LexQ from finding it. Without a key, the client makes one for this call,
+            // which only its own retries share.
             call.idempotencyKey(request.orderId());
         }
 
@@ -67,13 +68,16 @@ public class PricingController {
 
         if (result instanceof FallbackResult<HttpStatus> fallback) {
             LexqException error = fallback.error();
-            log.error("rule evaluation failed", error);
+            log.error("rule evaluation failed, LexQ traceId {}", error.traceId().orElse("none"), error);
 
             // Surface the code. It is the stable identifier callers and dashboards branch
-            // on; the message is not.
+            // on; the message is not. When LexQ recorded the failed execution, as with a
+            // missing fact (P-015), also surface its trace ID, so it can be stored next to
+            // the order like a decision's trace ID.
             Map<String, String> body = new LinkedHashMap<>();
             body.put("error", "rule evaluation failed");
             error.errorCode().ifPresent(code -> body.put("lexqErrorCode", code));
+            error.traceId().ifPresent(traceId -> body.put("lexqTraceId", traceId));
             return ResponseEntity.status(fallback.value()).body(body);
         }
         DecisionResult<HttpStatus> decision = (DecisionResult<HttpStatus>) result;
@@ -117,10 +121,11 @@ public class PricingController {
             // C-007 rate limit, or I-002 same Idempotency-Key still in flight. Transient.
             //
             // Branch on the code, not the status: I-001 and I-002 are both 409 and their
-            // correct handling is opposite. I-002 says "try again later"; I-001 says the
-            // key is already spent, so retrying it forever returns the same 409.
-            // An identical request never gets I-001: within 24 hours of the first one's
-            // success, LexQ replays that response with 200 and the same traceId.
+            // correct handling is opposite. I-002 says "try again later". I-001 means the
+            // key holds a successful decision made within the last 24 hours for a
+            // different request, so retrying with that key returns the same 409 until
+            // that decision is 24 hours old. A request identical to the one that made
+            // that decision never gets I-001.
             return HttpStatus.SERVICE_UNAVAILABLE;
         }
         if (status >= 500) {
