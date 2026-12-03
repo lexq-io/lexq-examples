@@ -41,10 +41,11 @@ needed. The wrapper downloads Maven on first run.
    scale you sent it.
 
    When the policy needs a fact this service did not send, you get LexQ's error
-   code instead of a bare failure. Send the request again as `order-2`, so the
-   idempotency key is new, and leave out `paymentAmount`:
+   code and the trace ID LexQ recorded for the failed execution, instead of a bare
+   failure. Send the request again as `order-2`, so the idempotency key is new, and
+   leave out `paymentAmount`:
 
-       {"error":"rule evaluation failed","lexqErrorCode":"P-015"}
+       {"error":"rule evaluation failed","lexqErrorCode":"P-015","lexqTraceId":"0b5caa40-85d0-4b5f-bfff-99c97e7d6723"}
 
 ## Where to look
 

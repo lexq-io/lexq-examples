@@ -38,10 +38,11 @@ When you port this code, keep the [Porting Contract](../README.md#porting-contra
    empty and the amount you sent is returned unchanged.
 
    When the policy needs a fact this service did not send, you get LexQ's error
-   code instead of a bare failure. Send the request again as `order-2`, so the
-   idempotency key is new, and leave out `paymentAmount`:
+   code and the trace ID LexQ recorded for the failed execution, instead of a bare
+   failure. Send the request again as `order-2`, so the idempotency key is new, and
+   leave out `paymentAmount`:
 
-       {"error":"rule evaluation failed","lexqErrorCode":"P-015"}
+       {"error":"rule evaluation failed","lexqErrorCode":"P-015","lexqTraceId":"ae392420-5001-49b7-a485-cfcfa5aabf57"}
 
 ## Where to look
 

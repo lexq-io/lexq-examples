@@ -33,8 +33,9 @@ app.post("/price", async (req, res) => {
         },
         // Idempotency: when LexQ already priced this order successfully, a retry with
         // the same key and the same facts within 24 hours returns that decision instead
-        // of running the rules again. The client accepts only a string key, so an order
-        // ID sent as a JSON number is converted first.
+        // of running the rules again, unless a fault on LexQ's side keeps LexQ from
+        // finding it. The client accepts only a string key, so an order ID sent as a
+        // JSON number is converted first.
         idempotencyKey: orderId == null ? undefined : String(orderId),
         // What this service does when it cannot get LexQ's decision. It does not price an
         // order without LexQ, so the fallback picks the error status to answer with. A
@@ -48,10 +49,13 @@ app.post("/price", async (req, res) => {
         console.error("rule evaluation failed", error);
 
         // Surface the code. It is the stable identifier callers and dashboards branch on;
-        // the message is not. JSON.stringify leaves it out when there is none.
+        // the message is not. When LexQ recorded the failed execution, as with a missing
+        // fact (P-015), also surface its trace ID, so it can be stored next to the order
+        // like a decision's trace ID. JSON.stringify leaves out a field that is undefined.
         res.status(result.value).json({
             error: "rule evaluation failed",
             lexqErrorCode: error.errorCode,
+            lexqTraceId: error.traceId,
         });
         return;
     }
@@ -91,10 +95,11 @@ function failureStatus(error: LexqError): number {
         // C-007 rate limit, or I-002 same Idempotency-Key still in flight. Transient.
         //
         // Branch on the code, not the status: I-001 and I-002 are both 409 and their
-        // correct handling is opposite. I-002 says "try again later"; I-001 says the
-        // key is already spent, so retrying it forever returns the same 409.
-        // An identical request never gets I-001: within 24 hours of the first one's
-        // success, LexQ replays that response with 200 and the same traceId.
+        // correct handling is opposite. I-002 says "try again later". I-001 means the
+        // key holds a successful decision made within the last 24 hours for a different
+        // request, so retrying with that key returns the same 409 until that decision is
+        // 24 hours old. A request identical to the one that made that decision never
+        // gets I-001.
         return 503;
     }
     if (error.status !== undefined && error.status >= 500) {

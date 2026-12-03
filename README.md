@@ -113,10 +113,10 @@ yourself:
   auto-configured `RestClient` both follow redirects by default. A 3xx usually means
   the API URL is wrong: `http://api.lexq.io` answers with a 301 to `https`.
 - **Handle both envelope branches.** `result` says which one you have. `"SUCCESS"`
-  carries `data`, and `"ERROR"` carries `errorCode` and `message`. Both tracks treat
-  any `result` other than `SUCCESS` as a failure, whatever the HTTP status. The key is
-  `errorCode`, not `code`, and reading the wrong key fails silently: every error
-  arrives without a code.
+  carries `data`. `"ERROR"` carries `errorCode` and `message`, and for some failures
+  `data` as well. Both tracks treat any `result` other than `SUCCESS` as a failure,
+  whatever the HTTP status. The key is `errorCode`, not `code`, and reading the wrong
+  key fails silently: every error arrives without a code.
 - **Branch on `errorCode`, not on the HTTP status.** `I-001` and `I-002` are both 409.
   Retry `I-002` later, because a request with the same key is still running. Never
   retry `I-001` with the same key, because that key already served a different body.
@@ -152,14 +152,26 @@ yourself:
   `Authorization`, and only from a backend.
 - **Keep the idempotency key and the traceId.** For 24 hours after a call succeeds, a
   retry with the same key and the same body gets that call's decision and traceId
-  instead of running again, and the same key with a different body fails with `I-001`.
-  So pricing a changed order again needs a new key. Keys are capped at 255 characters
-  and are recorded with the execution, so hash long IDs and keep personal data out of
-  them.
+  instead of running again, unless a fault on LexQ's side keeps LexQ from finding that
+  decision. LexQ does not bill a retry that gets the stored decision. In that time, the
+  same key with a different body fails with `I-001`, so pricing a changed order again
+  needs a new key. In an organization that uses
+  [Fail-open](https://docs.lexq.io/glossary#billing-and-infrastructure), if the first
+  attempt or a retry arrives during an outage that keeps LexQ from checking whether the
+  key is already in use, a retry that arrives before LexQ has finished an earlier
+  attempt may run the decision again and be billed as a new call. When a single-group
+  or composite execution fails and LexQ records it in execution history, such as one
+  that got `P-015`, the `ERROR` response carries the record's traceId in
+  `data.traceId`. Keep it as you keep a decision's traceId. A `500` with `C-004`
+  carries no traceId. Keys are capped at 255 characters and are recorded with the
+  execution, so hash long IDs and keep personal data out of them.
 - **Put a time limit on every call, retry with the same key, and agree on the
   fallback.** Give every call a deadline that covers its retries, and each attempt a
   timeout of its own. Retry when no complete response arrives, on a 502, 503, 504 or
-  429, and on `I-002`. After a 429, wait as long as its `Retry-After` asks. After a
+  429, and on `I-002`. LexQ may have run the decision when an attempt timed out, its
+  connection failed, what came back was not valid HTTP, or it got a 502 or 504, so
+  these failures share one retry per call. Once that retry is used, the next such
+  failure ends the call. After a 429, wait as long as its `Retry-After` asks. After a
   429 without `Retry-After`, and after `I-002`, wait longer than after the other
   failures. Both SDKs do this, and their circuit breakers stop calling LexQ for a
   while when calls keep failing. Their READMEs give the default time limits and
@@ -167,11 +179,9 @@ yourself:
   [`@lexq/sdk`](https://github.com/lexq-io/lexq-sdk-node#usage) and
   [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java#usage). Every attempt
   sends the same `Idempotency-Key` and the same body, and a call without a key makes
-  its own. If an earlier attempt succeeded, LexQ answers the retry with its stored
-  response and does not bill it. Agree with whoever owns the flow that calls LexQ on
-  whether it should fail when the attempts run out, as the examples do, or continue
-  with a default decision. With an SDK, every call passes that decision as its
-  `fallback`.
+  its own. Agree with whoever owns the flow that calls LexQ on whether it should fail
+  when the attempts run out, as the examples do, or continue with a default decision.
+  With an SDK, every call passes that decision as its `fallback`.
   [When LexQ Is Slow or Unavailable](https://docs.lexq.io/api/execution#when-lexq-is-slow-or-unavailable)
   in the docs says what to do about each kind of failure.
 - **Carry over the comments that explain the LexQ contract.** Leave behind the ones
