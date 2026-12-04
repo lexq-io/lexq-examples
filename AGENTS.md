@@ -1,9 +1,9 @@
 # AGENTS.md: LexQ Examples
 
-These examples show a backend service calling [LexQ](https://lexq.io). Both tracks,
-`java/` (Spring Boot) and `typescript/` (Node.js, Express), build the same pricing
-endpoint. It takes an order, sends its values to LexQ as `facts`, and returns the
-price LexQ decided.
+These examples show a backend service calling [LexQ](https://lexq.io). The three
+tracks, `java/` (Spring Boot), `python/` (Flask) and `typescript/` (Node.js, Express),
+build the same pricing endpoint. It takes an order, sends its values to LexQ as
+`facts`, and returns the price LexQ decided.
 
 Read these before you port an example to another language or change this repository:
 
@@ -17,8 +17,8 @@ Read these before you port an example to another language or change this reposit
 1. Get two values from the user: an API key, created in the Console under
    Management → API Keys (the default **Execute only** scope is enough), and the
    policy group ID. Keep both in server-side configuration, next to the API host
-   `https://api.lexq.io`. Both clients append the full path, `/api/v1/execution/...`,
-   to that host. Never invent a key or commit one. If nothing is deployed yet, the
+   `https://api.lexq.io`. The SDKs append the full path, `/api/v1/execution/...`, to
+   that host. Never invent a key or commit one. If nothing is deployed yet, the
    [quickstart](https://docs.lexq.io/quickstart.md) walks through building a policy in
    the Console.
 2. Ask LexQ which facts the policy needs:
@@ -29,17 +29,19 @@ Read these before you port an example to another language or change this reposit
    no state between calls, so send a starting value like `0`. The list covers what a
    request must carry, not every fact a rule writes, so also ask the user which fact
    holds the decision.
-3. Use LexQ's SDK in Node.js or Java: install `@lexq/sdk` with `npm install @lexq/sdk`
-   ([README](https://github.com/lexq-io/lexq-sdk-node#readme)), or add
-   `io.lexq:lexq-sdk` from Maven Central
-   ([README](https://github.com/lexq-io/lexq-sdk-java#readme)). Create one client for
-   the service, as [`typescript/src/server.ts`](typescript/src/server.ts) and
+3. Use LexQ's SDK in Node.js, Java or Python: install `@lexq/sdk` with
+   `npm install @lexq/sdk` ([README](https://github.com/lexq-io/lexq-sdk-node#readme)),
+   add `io.lexq:lexq-sdk` from Maven Central
+   ([README](https://github.com/lexq-io/lexq-sdk-java#readme)), or install `lexq` with
+   `python -m pip install lexq`
+   ([README](https://github.com/lexq-io/lexq-sdk-python#readme)). Create one client for
+   the service, as [`typescript/src/server.ts`](typescript/src/server.ts),
    [`PricingServiceApplication.java`](java/src/main/java/io/lexq/example/PricingServiceApplication.java)
-   do. `server.ts` and
+   and [`python/app.py`](python/app.py) do. `server.ts`,
    [`PricingController.java`](java/src/main/java/io/lexq/example/PricingController.java)
-   build the facts and pass a `fallback` that picks an HTTP status for each LexQ failure.
-   In another language, call the API over HTTP and keep every property in the
-   [Porting Contract](README.md#porting-contract).
+   and `app.py` build the facts and pass a `fallback` that picks an HTTP status for each
+   LexQ failure. In another language, call the API over HTTP and keep every property in
+   the [Porting Contract](README.md#porting-contract).
 4. Call `POST /api/v1/execution/groups/{groupId}` where the decision is needed, with
    `{"facts": {...}}` and an `Idempotency-Key` that identifies this exact request, such
    as the order ID. Store `data.traceId` with the record the decision applies to, such
@@ -47,8 +49,11 @@ Read these before you port an example to another language or change this reposit
    `execute(groupId, { facts, idempotencyKey, fallback })`, and the traceId is
    `result.traceId` when `result.source` is `"lexq"`. With the Java SDK, the call is
    `execute(groupId, request, fallback)` with an `ExecuteRequest`, and the traceId is
-   `traceId()` when the result is a `DecisionResult`. In both, the `fallback` returns
-   what the service uses when the call fails, so ask the user what that should be.
+   `traceId()` when the result is a `DecisionResult`. With the Python SDK, the call is
+   `execute(group_id, facts, idempotency_key=..., fallback=...)`, and the traceId is
+   `result.trace_id` when `result.source` is `"lexq"`. In all three, the `fallback`
+   returns what the service uses when the call fails, so ask the user what that should
+   be.
 5. Finish with one real call against the deployed policy, or ask the user to run one.
    It is billed and stays in execution history, so use test values without personal
    data. In the response, `decisionTraces` should mark the rule you expect as
