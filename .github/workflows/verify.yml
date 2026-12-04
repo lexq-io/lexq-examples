@@ -1,6 +1,7 @@
-# Checks both tracks on every pull request and every push to main. The TypeScript
-# job installs from the lockfile and type-checks, and the Java job compiles, so a
-# dependency update or an edit that breaks one of those steps fails here.
+# Checks every track on every pull request and every push to main. The TypeScript
+# job installs from the lockfile and type-checks, the Python job installs the pinned
+# packages and type-checks, and the Java job compiles, so a dependency update or an
+# edit that breaks one of those steps fails here.
 #
 # It makes no calls to LexQ. They need an API key and a deployed policy, and a pull
 # request from a fork is not given repository secrets.
@@ -37,6 +38,28 @@ jobs:
       # tsx strips types without checking them, so `npm run dev` runs code even when
       # it has type errors. This step reports them.
       - run: npm run typecheck
+
+  python:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: python/.python-version # the oldest Python lexq supports
+          cache: pip
+          cache-dependency-path: python/requirements*.txt
+
+      # Both files pin each package to one version and the SHA-256 of its wheels, so CI
+      # installs the versions a reader actually installs.
+      - run: python -m pip install -r requirements.txt -r requirements-typecheck.txt
+
+      # Python does not check type hints, so `flask run` starts the service even when
+      # it has type errors. This step reports them.
+      - run: python -m mypy --strict app.py
 
   java:
     runs-on: ubuntu-26.04
