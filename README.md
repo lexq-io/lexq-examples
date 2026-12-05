@@ -10,7 +10,10 @@ LexQ's client for the Execution API: `npm install @lexq/sdk`. In Java, use
 [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java) from Maven Central, and
 in Python, [`lexq`](https://github.com/lexq-io/lexq-sdk-python) from PyPI:
 `python -m pip install lexq`. In other languages, call the API over HTTP as described
-below.
+below. The SDKs support single-group execution only. For batch or composite
+execution, call the API over HTTP as the
+[Execution API reference](https://docs.lexq.io/api/execution) describes. SDK support
+and examples for both modes are planned.
 
 ## The Execution API
 
