@@ -1,7 +1,7 @@
 # Checks every track on every pull request and every push to main. The TypeScript
 # job installs from the lockfile and type-checks, the Python job installs the pinned
-# packages and type-checks, and the Java job compiles, so a dependency update or an
-# edit that breaks one of those steps fails here.
+# packages and type-checks, the Java job compiles, and the Go job builds and vets, so
+# a dependency update or an edit that breaks one of those steps fails here.
 #
 # It makes no calls to LexQ. They need an API key and a deployed policy, and a pull
 # request from a fork is not given repository secrets.
@@ -76,3 +76,23 @@ jobs:
           cache: maven
 
       - run: ./mvnw -B -ntp compile
+
+  go:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod # the oldest Go lexq-sdk-go supports
+          cache-dependency-path: go/go.sum
+
+      # go build fails when a module does not match its hash in go.sum or has none there, so
+      # CI builds the versions a reader actually builds.
+      - run: go build
+
+      # Reports mistakes that compile, such as a log call with a key and no value.
+      - run: go vet

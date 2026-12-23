@@ -8,6 +8,8 @@ dist/
 target/
 out/
 *.class
+/go/lexq-example-go
+/go/lexq-example-go.exe
 
 # Environment files. The pattern is exactly .env so that .env.example stays tracked.
 .env

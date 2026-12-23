@@ -98,8 +98,8 @@ public class PricingController {
 
     /**
      * Not every LexQ failure is an upstream outage, so they must not all become 502.
-     * LexQ's status classifies the failure and the error code names it. The full table
-     * is at https://docs.lexq.io/api/execution#error-handling.
+     * LexQ's status classifies the failure and the error code names it. The common codes
+     * are listed at https://docs.lexq.io/api/execution#error-handling.
      */
     private static HttpStatus failureStatus(LexqException error) {
         if (error.reason() == Reason.INVALID_INPUT) {
@@ -131,10 +131,10 @@ public class PricingController {
         if (status >= 500) {
             return HttpStatus.BAD_GATEWAY;
         }
-        // LexQ rejected this service's request, for example a missing fact (P-015), a
-        // malformed body (C-001) or a group with no deployed version (P-019). Retrying
-        // it unchanged fails the same way. The fix belongs in this service, so do not
-        // report it as an upstream outage.
+        // LexQ rejected this service's request, for example a missing fact (P-015), a body
+        // that fails validation (C-001) or a group with no deployed version (P-019).
+        // Retrying it unchanged fails the same way. The fix belongs in this service, so do
+        // not report it as an upstream outage.
         return HttpStatus.INTERNAL_SERVER_ERROR;
     }
 
