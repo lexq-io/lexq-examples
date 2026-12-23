@@ -7,10 +7,12 @@ Execution API, and uses the decision it returns.
 
 In Node.js, call it through [`@lexq/sdk`](https://github.com/lexq-io/lexq-sdk-node),
 LexQ's client for the Execution API: `npm install @lexq/sdk`. In Java, use
-[`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java) from Maven Central, and
-in Python, [`lexq`](https://github.com/lexq-io/lexq-sdk-python) from PyPI:
-`python -m pip install lexq`. In other languages, call the API over HTTP as described
-below. The SDKs support single-group execution only. For batch or composite
+[`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java) from Maven Central. In
+Python, use [`lexq`](https://github.com/lexq-io/lexq-sdk-python) from PyPI:
+`python -m pip install lexq`. In Go, use
+[`lexq-sdk-go`](https://github.com/lexq-io/lexq-sdk-go):
+`go get github.com/lexq-io/lexq-sdk-go`. In other languages, call the API over HTTP as
+described below. The SDKs support single-group execution only. For batch or composite
 execution, call the API over HTTP as the
 [Execution API reference](https://docs.lexq.io/api/execution) describes. SDK support
 and examples for both modes are planned.
@@ -92,14 +94,15 @@ exactly which rules produced this decision.
 - [`java/`](./java): the same pricing service in Spring Boot, using
   `io.lexq:lexq-sdk`
 - [`python/`](./python): the same pricing service in Flask, using `lexq`
+- [`go/`](./go): the same pricing service in Go's `net/http`, using `lexq-sdk-go`
 
 ## Porting Contract
 
 These properties are what the examples teach. In every track, LexQ's SDK sends the
 request and reads the response, and the endpoint (`server.ts`,
-`PricingController.java` or `app.py`) builds the facts, passes the idempotency key,
-takes the price from `mutatedFacts` or `inputFacts` and picks the status for each
-failure. The
+`PricingController.java`, `app.py` or `main.go`) builds the facts, passes the
+idempotency key, takes the price from `mutatedFacts` or `inputFacts` and picks the
+status for each failure. The
 [LexQ SDK specification](https://github.com/lexq-io/lexq-sdk-java/blob/main/spec/SPEC.md)
 describes in more detail how an SDK sends the request, reads the response and
 retries. In a language without an SDK, keep these properties when you call the API
@@ -144,7 +147,8 @@ yourself:
   `P-060`, and for an unregistered one the rule that reads it does not fire. Go:
   `json.Decoder.UseNumber()`. The SDKs keep the digits LexQ wrote: `io.lexq:lexq-sdk`
   reads every number in the facts as a `BigDecimal`, `lexq` reads it as a `Decimal`,
-  and `@lexq/sdk` reads it as its own `Decimal`, because JavaScript has no decimal type.
+  `lexq-sdk-go` reads it as a `json.Number`, and `@lexq/sdk` reads it as its own
+  `Decimal`, because JavaScript has no decimal type.
 - **Leave out a value you do not have, unless the policy is built for `null`.** When
   a request leaves out a key that an enabled rule reads, the call fails with `P-015`,
   which names the key. A key sent as `null` reaches the rules, but a condition on it
@@ -180,12 +184,13 @@ yourself:
   these failures share one retry per call. Once that retry is used, the next such
   failure ends the call. After a 429, wait as long as its `Retry-After` asks. After a
   429 without `Retry-After`, and after `I-002`, wait longer than after the other
-  failures. The three SDKs do this, and their circuit breakers stop calling LexQ for a
-  while when calls keep failing. Their READMEs give the default time limits and
-  breaker settings:
+  failures. The SDKs do this, and their circuit breakers stop calling LexQ for a while
+  when calls keep failing. Their READMEs give the default time limits and breaker
+  settings:
   [`@lexq/sdk`](https://github.com/lexq-io/lexq-sdk-node#usage),
-  [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java#usage) and
-  [`lexq`](https://github.com/lexq-io/lexq-sdk-python#usage). Every attempt
+  [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java#usage),
+  [`lexq`](https://github.com/lexq-io/lexq-sdk-python#usage) and
+  [`lexq-sdk-go`](https://github.com/lexq-io/lexq-sdk-go#usage). Every attempt
   sends the same `Idempotency-Key` and the same body, and a call without a key makes
   its own. Agree with whoever owns the flow that calls LexQ on whether it should fail
   when the attempts run out, as the examples do, or continue with a default decision.
@@ -221,6 +226,6 @@ LexQ does not report these as errors. When a decision looks wrong, read
 I'm Sanghyun Park, and I maintain these examples. I write most of the code,
 comments, commit messages and pull request descriptions with AI coding tools,
 mainly Claude Code. I decide each change, read every commit and diff before it is
-pushed, and merge every pull request myself. The sample responses in `java/`,
+pushed, and merge every pull request myself. The sample responses in `go/`, `java/`,
 `python/` and `typescript/` come from runs against a LexQ test tenant. The rules for
 changing these examples are in [CONTRIBUTING.md](CONTRIBUTING.md).

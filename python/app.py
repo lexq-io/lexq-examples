@@ -60,8 +60,8 @@ app.config["MAX_CONTENT_LENGTH"] = 100 * 1024
 
 
 # Not every LexQ failure is an upstream outage, so they must not all become 502.
-# LexQ's status classifies the failure and the error code names it. The full table is
-# at https://docs.lexq.io/api/execution#error-handling.
+# LexQ's status classifies the failure and the error code names it. The common codes are
+# listed at https://docs.lexq.io/api/execution#error-handling.
 def failure_status(error: lexq.LexqError) -> int:
     if error.reason == "invalid_input":
         # The client refused to send what this service passed to it, such as an empty
@@ -86,10 +86,10 @@ def failure_status(error: lexq.LexqError) -> int:
         return 503
     if error.status is not None and error.status >= 500:
         return 502
-    # LexQ rejected this service's request, for example a missing fact (P-015), a
-    # malformed body (C-001) or a group with no deployed version (P-019). Retrying it
-    # unchanged fails the same way. The fix belongs in this service, so do not report it
-    # as an upstream outage.
+    # LexQ rejected this service's request, for example a missing fact (P-015), a body
+    # that fails validation (C-001) or a group with no deployed version (P-019). Retrying
+    # it unchanged fails the same way. The fix belongs in this service, so do not report
+    # it as an upstream outage.
     return 500
 
 

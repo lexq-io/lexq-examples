@@ -1,9 +1,9 @@
 # AGENTS.md: LexQ Examples
 
-These examples show a backend service calling [LexQ](https://lexq.io). The three
-tracks, `java/` (Spring Boot), `python/` (Flask) and `typescript/` (Node.js, Express),
-build the same pricing endpoint. It takes an order, sends its values to LexQ as
-`facts`, and returns the price LexQ decided.
+These examples show a backend service calling [LexQ](https://lexq.io). The four
+tracks, `go/` (`net/http`), `java/` (Spring Boot), `python/` (Flask) and `typescript/`
+(Node.js, Express), build the same pricing endpoint. It takes an order, sends its
+values to LexQ as `facts`, and returns the price LexQ decided.
 
 Read these before you port an example to another language or change this repository:
 
@@ -29,19 +29,21 @@ Read these before you port an example to another language or change this reposit
    no state between calls, so send a starting value like `0`. The list covers what a
    request must carry, not every fact a rule writes, so also ask the user which fact
    holds the decision.
-3. Use LexQ's SDK in Node.js, Java or Python: install `@lexq/sdk` with
+3. Use LexQ's SDK in Node.js, Java, Python or Go: install `@lexq/sdk` with
    `npm install @lexq/sdk` ([README](https://github.com/lexq-io/lexq-sdk-node#readme)),
    add `io.lexq:lexq-sdk` from Maven Central
-   ([README](https://github.com/lexq-io/lexq-sdk-java#readme)), or install `lexq` with
+   ([README](https://github.com/lexq-io/lexq-sdk-java#readme)), install `lexq` with
    `python -m pip install lexq`
-   ([README](https://github.com/lexq-io/lexq-sdk-python#readme)). Create one client for
-   the service, as [`typescript/src/server.ts`](typescript/src/server.ts),
-   [`PricingServiceApplication.java`](java/src/main/java/io/lexq/example/PricingServiceApplication.java)
-   and [`python/app.py`](python/app.py) do. `server.ts`,
-   [`PricingController.java`](java/src/main/java/io/lexq/example/PricingController.java)
-   and `app.py` build the facts and pass a `fallback` that picks an HTTP status for each
-   LexQ failure. In another language, call the API over HTTP and keep every property in
-   the [Porting Contract](README.md#porting-contract).
+   ([README](https://github.com/lexq-io/lexq-sdk-python#readme)), or add `lexq-sdk-go`
+   with `go get github.com/lexq-io/lexq-sdk-go`
+   ([README](https://github.com/lexq-io/lexq-sdk-go#readme)). Create one client for the
+   service, as [`typescript/src/server.ts`](typescript/src/server.ts),
+   [`PricingServiceApplication.java`](java/src/main/java/io/lexq/example/PricingServiceApplication.java),
+   [`python/app.py`](python/app.py) and [`go/main.go`](go/main.go) do. `server.ts`,
+   [`PricingController.java`](java/src/main/java/io/lexq/example/PricingController.java),
+   `app.py` and `main.go` build the facts and pass a `fallback` that picks an HTTP
+   status for each LexQ failure. In another language, call the API over HTTP and keep
+   every property in the [Porting Contract](README.md#porting-contract).
 4. Call `POST /api/v1/execution/groups/{groupId}` where the decision is needed, with
    `{"facts": {...}}` and an `Idempotency-Key` that identifies this exact request, such
    as the order ID. Store `data.traceId` with the record the decision applies to, such
@@ -51,9 +53,12 @@ Read these before you port an example to another language or change this reposit
    `execute(groupId, request, fallback)` with an `ExecuteRequest`, and the traceId is
    `traceId()` when the result is a `DecisionResult`. With the Python SDK, the call is
    `execute(group_id, facts, idempotency_key=..., fallback=...)`, and the traceId is
-   `result.trace_id` when `result.source` is `"lexq"`. In all three, the `fallback`
-   returns what the service uses when the call fails, so ask the user what that should
-   be.
+   `result.trace_id` when `result.source` is `"lexq"`. With the Go SDK, the call is
+   `lexq.Execute(ctx, client, groupID, facts, fallback, lexq.WithIdempotencyKey(key))`,
+   and the traceId is `decision.TraceID` when `decision, ok := result.Decision()` sets
+   `ok` to `true`. `Execute` also returns an error, without running the `fallback`, when
+   `ctx` is canceled or an argument is out of range. In every SDK, the `fallback` returns
+   what the service uses when the call fails, so ask the user what that should be.
 5. Finish with one real call against the deployed policy, or ask the user to run one.
    It is billed and stays in execution history, so use test values without personal
    data. In the response, `decisionTraces` should mark the rule you expect as
