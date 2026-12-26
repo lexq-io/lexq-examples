@@ -197,6 +197,10 @@ yourself:
   With an SDK, every call passes that decision as its `fallback`.
   [When LexQ Is Slow or Unavailable](https://docs.lexq.io/api/execution#when-lexq-is-slow-or-unavailable)
   in the docs says what to do about each kind of failure.
+- **After a timeout or a failed connection, retry on a new connection.** A firewall can
+  drop open connections without telling either end, and many HTTP clients then send the
+  retry on one of them, where it goes unanswered. The retry can also use a connection
+  that has brought an answer since the failed attempt began.
 - **Carry over the comments that explain the LexQ contract.** Leave behind the ones
   about the source language, such as the note on `Map.of` in `PricingController.java`.
 
@@ -219,7 +223,9 @@ LexQ does not report these as errors. When a decision looks wrong, read
   request without it always gets the current version, so the test version receives no
   traffic. Use one opaque value per customer, such as a hashed customer ID. The order
   ID, or anything else that changes per request, splits one customer across both
-  versions. Routing reads only `contexts`, so a `trafficKey` in `facts` is ignored.
+  versions. Send `trafficKey` as a string: as JSON numbers, `109` and `109.0` can get
+  different versions. Routing reads only `contexts`, so a `trafficKey` in `facts` is
+  ignored.
 
 ## Maintenance
 
