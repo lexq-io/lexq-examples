@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "LexQ": {
+        "type": "Direct",
+        "requested": "[0.1.0, )",
+        "resolved": "0.1.0",
+        "contentHash": "eYmoCZbx59ozjQAUZEv84jjkz8B0qLyKVSS02WDsBQNggT1i9FJbJjmHlTzI0yoJzgkhUJtfCFeG0rbXsva4Jw=="
+      }
+    }
+  }
+}

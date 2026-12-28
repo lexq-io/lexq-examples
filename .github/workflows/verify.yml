@@ -1,7 +1,8 @@
 # Checks every track on every pull request and every push to main. The TypeScript
 # job installs from the lockfile and type-checks, the Python job installs the pinned
-# packages and type-checks, the Java job compiles, and the Go job builds and vets, so
-# a dependency update or an edit that breaks one of those steps fails here.
+# packages and type-checks, the Java job compiles, the Go job builds and vets, and the
+# .NET job restores from the lockfile and builds, so a dependency update or an edit
+# that breaks one of those steps fails here.
 #
 # It makes no calls to LexQ. They need an API key and a deployed policy, and a pull
 # request from a fork is not given repository secrets.
@@ -96,3 +97,27 @@ jobs:
 
       # Reports mistakes that compile, such as a log call with a key and no value.
       - run: go vet
+
+  dotnet:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # DOTNET_INSTALL_DIR gives this SDK a folder of its own, apart from the SDKs that the runner
+      # comes with. In one folder with them, dotnet would build with the newest.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: 10.0.x # the oldest .NET that the LexQ package supports
+
+      # --locked-mode fails when packages.lock.json no longer matches PricingService.csproj,
+      # so CI builds with the versions a reader actually gets.
+      - run: dotnet restore --locked-mode
+
+      # The compiler and the .NET analyzers report likely mistakes as warnings, such as an
+      # await that is missing. Here they fail the build.
+      - run: dotnet build --no-restore -warnaserror

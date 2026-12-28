@@ -10,6 +10,8 @@ out/
 *.class
 /go/lexq-example-go
 /go/lexq-example-go.exe
+/dotnet/bin/
+/dotnet/obj/
 
 # Environment files. The pattern is exactly .env so that .env.example stays tracked.
 .env
