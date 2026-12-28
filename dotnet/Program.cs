@@ -59,7 +59,14 @@ app.MapPost("/price", [RequestSizeLimit(100 * 1024)] async (
     if (result.Decision is not { } decision)
     {
         LexqException error = result.Error!;
-        app.Logger.LogError(error, "rule evaluation failed, LexQ traceId {LexqTraceId}", error.TraceId ?? "none");
+        // The idempotency key is the order ID, or a key the client made for an order without one.
+        // The error leaves out an order ID that the client refused, because a line break in it
+        // could forge a log line.
+        app.Logger.LogError(
+            error,
+            "rule evaluation failed, Idempotency-Key {IdempotencyKey}, LexQ traceId {LexqTraceId}",
+            error.IdempotencyKey ?? "none",
+            error.TraceId ?? "none");
 
         // Surface the code. It is the stable identifier callers and dashboards branch on; the
         // message is not. When LexQ recorded the failed execution, as with a missing fact
@@ -69,6 +76,11 @@ app.MapPost("/price", [RequestSizeLimit(100 * 1024)] async (
             new { error = "rule evaluation failed", lexqErrorCode = error.ErrorCode, lexqTraceId = error.TraceId },
             statusCode: result.Value);
     }
+
+    // LexQ reports a BLOCK action in the decision, not as an error, so without a check a blocked
+    // order gets a price too. If your policy has a rule with that action, refuse the order here
+    // when decision.GeneratedVariables.GetValueOrDefault("isBlocked") is true, and store
+    // decision.TraceId with the refusal.
 
     // Correlate LexQ's audit trail with your own records: store decision.TraceId next to the
     // order so you can later see exactly which rules priced it.
