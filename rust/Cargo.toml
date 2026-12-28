@@ -1,0 +1,17 @@
+[package]
+name = "lexq-example-rust"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+# LexQ's Rust client.
+lexq = "0.1.0"
+serde = { version = "1.0.230", features = ["derive"] }
+# raw_value gives the text of a number, so an amount keeps every digit.
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"

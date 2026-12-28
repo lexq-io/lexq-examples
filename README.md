@@ -13,11 +13,12 @@ Python, use [`lexq`](https://github.com/lexq-io/lexq-sdk-python) from PyPI:
 [`lexq-sdk-go`](https://github.com/lexq-io/lexq-sdk-go):
 `go get github.com/lexq-io/lexq-sdk-go`. In .NET, use
 [`LexQ`](https://github.com/lexq-io/lexq-sdk-dotnet) from NuGet:
-`dotnet add package LexQ`. In other languages, call the API over HTTP as described
-below. The SDKs support single-group execution only. For batch or composite
-execution, call the API over HTTP as the
-[Execution API reference](https://docs.lexq.io/api/execution) describes. SDK support
-and examples for both modes are planned.
+`dotnet add package LexQ`. In Rust, use
+[`lexq`](https://github.com/lexq-io/lexq-sdk-rust) from crates.io: `cargo add lexq`.
+In other languages, call the API over HTTP as described below. The SDKs support
+single-group execution only. For batch or composite execution, call the API over HTTP
+as the [Execution API reference](https://docs.lexq.io/api/execution) describes. SDK
+support and examples for both modes are planned.
 
 ## The Execution API
 
@@ -98,14 +99,15 @@ exactly which rules produced this decision.
 - [`python/`](./python): the same pricing service in Flask, using `lexq`
 - [`go/`](./go): the same pricing service in Go's `net/http`, using `lexq-sdk-go`
 - [`dotnet/`](./dotnet): the same pricing service in ASP.NET Core, using `LexQ`
+- [`rust/`](./rust): the same pricing service in axum, using the `lexq` crate
 
 ## Porting Contract
 
 These properties are what the examples teach. In every track, LexQ's SDK sends the
 request and reads the response, and the endpoint (`server.ts`,
-`PricingController.java`, `app.py`, `main.go` or `Program.cs`) builds the facts,
-passes the idempotency key, takes the price from `mutatedFacts` or `inputFacts` and
-picks the status for each failure. The
+`PricingController.java`, `app.py`, `main.go`, `Program.cs` or `main.rs`) builds the
+facts, passes the idempotency key, takes the price from `mutatedFacts` or `inputFacts`
+and picks the status for each failure. The
 [LexQ SDK specification](https://github.com/lexq-io/lexq-sdk-java/blob/main/spec/SPEC.md)
 describes in more detail how an SDK sends the request, reads the response and
 retries. In a language without an SDK, keep these properties when you call the API
@@ -149,10 +151,11 @@ yourself:
   turns it into a string. For a registered `NUMBER` fact the call then fails with
   `P-060`, and for an unregistered one the rule that reads it does not fire. Go:
   `json.Decoder.UseNumber()`. The SDKs keep the digits LexQ wrote: `io.lexq:lexq-sdk`
-  reads every number in the facts as a `BigDecimal`, `lexq` reads it as a `Decimal`,
-  `lexq-sdk-go` reads it as a `json.Number`, the `LexQ` package reads it as its own
-  `LexqDecimal`, because a .NET `decimal` holds at most 29 digits, and `@lexq/sdk` reads
-  it as its own `Decimal`, because JavaScript has no decimal type.
+  reads every number in the facts as a `BigDecimal`, `lexq` for Python reads it as a
+  `Decimal`, `lexq-sdk-go` reads it as a `json.Number`, the `LexQ` package reads it as
+  its own `LexqDecimal`, because a .NET `decimal` holds at most 29 digits, and
+  `@lexq/sdk` and the `lexq` crate read it as their own `Decimal`, because JavaScript and
+  Rust's standard library have no decimal type.
 - **Leave out a value you do not have, unless the policy is built for `null`.** When
   a request leaves out a key that an enabled rule reads, the call fails with `P-015`,
   which names the key. A key sent as `null` reaches the rules, but a condition on it
@@ -193,9 +196,10 @@ yourself:
   settings:
   [`@lexq/sdk`](https://github.com/lexq-io/lexq-sdk-node#usage),
   [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java#usage),
-  [`lexq`](https://github.com/lexq-io/lexq-sdk-python#usage),
-  [`lexq-sdk-go`](https://github.com/lexq-io/lexq-sdk-go#usage) and
-  [`LexQ`](https://github.com/lexq-io/lexq-sdk-dotnet#usage). Every attempt
+  [`lexq` for Python](https://github.com/lexq-io/lexq-sdk-python#usage),
+  [`lexq-sdk-go`](https://github.com/lexq-io/lexq-sdk-go#usage),
+  [`LexQ`](https://github.com/lexq-io/lexq-sdk-dotnet#usage) and
+  [the `lexq` crate](https://github.com/lexq-io/lexq-sdk-rust#usage). Every attempt
   sends the same `Idempotency-Key` and the same body, and a call without a key makes
   its own. Agree with whoever owns the flow that calls LexQ on whether it should fail
   when the attempts run out, as the examples do, or continue with a default decision.
@@ -238,5 +242,5 @@ I'm Sanghyun Park, and I maintain these examples. I write most of the code,
 comments, commit messages and pull request descriptions with AI coding tools,
 mainly Claude Code. I decide each change, read every commit and diff before it is
 pushed, and merge every pull request myself. The sample responses in `dotnet/`, `go/`,
-`java/`, `python/` and `typescript/` come from runs against a LexQ test tenant. The
-rules for changing these examples are in [CONTRIBUTING.md](CONTRIBUTING.md).
+`java/`, `python/`, `rust/` and `typescript/` come from runs against a LexQ test tenant.
+The rules for changing these examples are in [CONTRIBUTING.md](CONTRIBUTING.md).
