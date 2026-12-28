@@ -60,6 +60,11 @@ app.post("/price", async (req, res) => {
         return;
     }
 
+    // LexQ reports a BLOCK action in the decision, not as an error, so without a check a
+    // blocked order gets a price too. If your policy has a rule with that action, refuse
+    // the order here when result.generatedVariables.isBlocked is true, and store
+    // result.traceId with the refusal.
+
     // Correlate LexQ's audit trail with your own records: store result.traceId
     // next to the order so you can later see exactly which rules priced it.
     console.log(`order ${orderId} priced, LexQ traceId ${result.traceId}`);

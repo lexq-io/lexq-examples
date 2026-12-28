@@ -68,7 +68,11 @@ public class PricingController {
 
         if (result instanceof FallbackResult<HttpStatus> fallback) {
             LexqException error = fallback.error();
-            log.error("rule evaluation failed, LexQ traceId {}", error.traceId().orElse("none"), error);
+            // The idempotency key is the order ID, or a key the client made for an order
+            // without one. The error leaves out an order ID that the client refused, because
+            // a line break in it could forge a log line.
+            log.error("rule evaluation failed, Idempotency-Key {}, LexQ traceId {}",
+                    error.idempotencyKey().orElse("none"), error.traceId().orElse("none"), error);
 
             // Surface the code. It is the stable identifier callers and dashboards branch
             // on; the message is not. When LexQ recorded the failed execution, as with a
@@ -81,6 +85,11 @@ public class PricingController {
             return ResponseEntity.status(fallback.value()).body(body);
         }
         DecisionResult<HttpStatus> decision = (DecisionResult<HttpStatus>) result;
+
+        // LexQ reports a BLOCK action in the decision, not as an error, so without a check
+        // a blocked order gets a price too. If your policy has a rule with that action,
+        // refuse the order here when decision.generatedVariables().get("isBlocked") is
+        // true, and store decision.traceId() with the refusal.
 
         // Correlate LexQ's audit trail with the order: store traceId next to the
         // record so the exact rules that priced it can be looked up later.

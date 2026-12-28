@@ -127,7 +127,15 @@ def price() -> tuple[dict[str, Any], int]:
 
     if result.source == "fallback":
         error = result.error
-        log.error("rule evaluation failed, LexQ traceId %s: %s", error.trace_id or "none", error)
+        # The idempotency key is the order ID, or a key the client made for an order without
+        # one. The error leaves out an order ID that the client refused, because a line break
+        # in it could forge a log line.
+        log.error(
+            "rule evaluation failed, Idempotency-Key %s, LexQ traceId %s: %s",
+            error.idempotency_key or "none",
+            error.trace_id or "none",
+            error,
+        )
 
         # Surface the code. It is the stable identifier callers and dashboards branch on;
         # the message is not. When LexQ recorded the failed execution, as with a missing
@@ -139,6 +147,11 @@ def price() -> tuple[dict[str, Any], int]:
         if error.trace_id is not None:
             answer["lexqTraceId"] = error.trace_id
         return answer, result.value
+
+    # LexQ reports a BLOCK action in the decision, not as an error, so without a check a
+    # blocked order gets a price too. If your policy has a rule with that action, refuse
+    # the order here when result.generated_variables.get("isBlocked") is True, and store
+    # result.trace_id with the refusal.
 
     # Correlate LexQ's audit trail with your own records: store result.trace_id next to
     # the order so you can later see exactly which rules priced it.

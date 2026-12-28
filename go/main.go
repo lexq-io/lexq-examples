@@ -130,7 +130,7 @@ func (s *pricingService) price(w http.ResponseWriter, r *http.Request) {
 		// ID. LexQ may still finish a canceled call. If it succeeds and the order has an
 		// ID, the same order sent again within 24 hours gets that decision, unless a fault
 		// on LexQ's side keeps LexQ from finding it.
-		slog.Error("rule evaluation stopped", "error", err)
+		slog.Error("rule evaluation stopped", "orderId", orderID, "error", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
@@ -138,7 +138,7 @@ func (s *pricingService) price(w http.ResponseWriter, r *http.Request) {
 	decision, ok := result.Decision()
 	if !ok {
 		failed, _ := errors.AsType[*lexq.Error](result.Err)
-		slog.Error("rule evaluation failed", "lexqTraceId", failed.TraceID, "error", failed)
+		slog.Error("rule evaluation failed", "orderId", orderID, "lexqTraceId", failed.TraceID, "error", failed)
 
 		// Surface the code. It is the stable identifier callers and dashboards branch on;
 		// the message is not. When LexQ recorded the failed execution, as with a missing
@@ -151,6 +151,11 @@ func (s *pricingService) price(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	// LexQ reports a BLOCK action in the decision, not as an error, so without a check a
+	// blocked order gets a price too. If your policy has a rule with that action, refuse
+	// the order here when decision.GeneratedVariables["isBlocked"] is true, and store
+	// decision.TraceID with the refusal.
 
 	// Correlate LexQ's audit trail with your own records: store decision.TraceID next to
 	// the order so you can later see exactly which rules priced it.
