@@ -15,10 +15,12 @@ Python, use [`lexq`](https://github.com/lexq-io/lexq-sdk-python) from PyPI:
 [`LexQ`](https://github.com/lexq-io/lexq-sdk-dotnet) from NuGet:
 `dotnet add package LexQ`. In Rust, use
 [`lexq`](https://github.com/lexq-io/lexq-sdk-rust) from crates.io: `cargo add lexq`.
-In other languages, call the API over HTTP as described below. The SDKs support
-single-group execution only. For batch or composite execution, call the API over HTTP
-as the [Execution API reference](https://docs.lexq.io/api/execution) describes. SDK
-support and examples for both modes are planned.
+In PHP, use [`lexq/lexq-php`](https://github.com/lexq-io/lexq-sdk-php) from Packagist:
+`composer require lexq/lexq-php`. In other languages, call the API over HTTP as described
+below. The SDKs support single-group execution only. For batch or composite execution,
+call the API over HTTP as the
+[Execution API reference](https://docs.lexq.io/api/execution) describes. SDK support and
+examples for both modes are planned.
 
 ## The Execution API
 
@@ -100,14 +102,15 @@ exactly which rules produced this decision.
 - [`go/`](./go): the same pricing service in Go's `net/http`, using `lexq-sdk-go`
 - [`dotnet/`](./dotnet): the same pricing service in ASP.NET Core, using `LexQ`
 - [`rust/`](./rust): the same pricing service in axum, using the `lexq` crate
+- [`php/`](./php): the same pricing service in Laravel, using `lexq/lexq-php`
 
 ## Porting Contract
 
 These properties are what the examples teach. In every track, LexQ's SDK sends the
 request and reads the response, and the endpoint (`server.ts`,
-`PricingController.java`, `app.py`, `main.go`, `Program.cs` or `main.rs`) builds the
-facts, passes the idempotency key, takes the price from `mutatedFacts` or `inputFacts`
-and picks the status for each failure. The
+`PricingController.java`, `app.py`, `main.go`, `Program.cs`, `main.rs` or
+`PricingController.php`) builds the facts, passes the idempotency key, takes the price
+from `mutatedFacts` or `inputFacts` and picks the status for each failure. The
 [LexQ SDK specification](https://github.com/lexq-io/lexq-sdk-java/blob/main/spec/SPEC.md)
 describes in more detail how an SDK sends the request, reads the response and
 retries. In a language without an SDK, keep these properties when you call the API
@@ -154,8 +157,8 @@ yourself:
   reads every number in the facts as a `BigDecimal`, `lexq` for Python reads it as a
   `Decimal`, `lexq-sdk-go` reads it as a `json.Number`, the `LexQ` package reads it as
   its own `LexqDecimal`, because a .NET `decimal` holds at most 29 digits, and
-  `@lexq/sdk` and the `lexq` crate read it as their own `Decimal`, because JavaScript and
-  Rust's standard library have no decimal type.
+  `@lexq/sdk`, the `lexq` crate and `lexq/lexq-php` read it as their own `Decimal`,
+  because JavaScript, Rust's standard library and PHP 8.3 have no decimal type.
 - **Leave out a value you do not have, unless the policy is built for `null`.** When
   a request leaves out a key that an enabled rule reads, the call fails with `P-015`,
   which names the key. A key sent as `null` reaches the rules, but a condition on it
@@ -192,14 +195,17 @@ yourself:
   failure ends the call. After a 429, wait as long as its `Retry-After` asks. After a
   429 without `Retry-After`, and after `I-002`, wait longer than after the other
   failures. The SDKs do this, and their circuit breakers stop calling LexQ for a while
-  when calls keep failing. Their READMEs give the default time limits and breaker
-  settings:
+  when calls keep failing. Where each request starts with new objects, as under PHP-FPM
+  and Apache's PHP module, the breaker of `lexq/lexq-php` needs the APCu extension to
+  count failed calls across requests. The SDKs' READMEs give the default time limits and
+  breaker settings:
   [`@lexq/sdk`](https://github.com/lexq-io/lexq-sdk-node#usage),
   [`io.lexq:lexq-sdk`](https://github.com/lexq-io/lexq-sdk-java#usage),
   [`lexq` for Python](https://github.com/lexq-io/lexq-sdk-python#usage),
   [`lexq-sdk-go`](https://github.com/lexq-io/lexq-sdk-go#usage),
-  [`LexQ`](https://github.com/lexq-io/lexq-sdk-dotnet#usage) and
-  [the `lexq` crate](https://github.com/lexq-io/lexq-sdk-rust#usage). Every attempt
+  [`LexQ`](https://github.com/lexq-io/lexq-sdk-dotnet#usage),
+  [the `lexq` crate](https://github.com/lexq-io/lexq-sdk-rust#usage) and
+  [`lexq/lexq-php`](https://github.com/lexq-io/lexq-sdk-php#usage). Every attempt
   sends the same `Idempotency-Key` and the same body, and a call without a key makes
   its own. Agree with whoever owns the flow that calls LexQ on whether it should fail
   when the attempts run out, as the examples do, or continue with a default decision.
@@ -242,5 +248,5 @@ I'm Sanghyun Park, and I maintain these examples. I write most of the code,
 comments, commit messages and pull request descriptions with AI coding tools,
 mainly Claude Code. I decide each change, read every commit and diff before it is
 pushed, and merge every pull request myself. The sample responses in `dotnet/`, `go/`,
-`java/`, `python/`, `rust/` and `typescript/` come from runs against a LexQ test tenant.
-The rules for changing these examples are in [CONTRIBUTING.md](CONTRIBUTING.md).
+`java/`, `php/`, `python/`, `rust/` and `typescript/` come from runs against a LexQ test
+tenant. The rules for changing these examples are in [CONTRIBUTING.md](CONTRIBUTING.md).
