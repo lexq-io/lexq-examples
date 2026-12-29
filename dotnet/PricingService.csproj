@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <!-- LexQ's .NET client. -->
-    <PackageReference Include="LexQ" Version="0.1.0" />
+    <PackageReference Include="LexQ" Version="0.1.1" />
   </ItemGroup>
 
 </Project>

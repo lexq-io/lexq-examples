@@ -4,9 +4,9 @@
     "net10.0": {
       "LexQ": {
         "type": "Direct",
-        "requested": "[0.1.0, )",
-        "resolved": "0.1.0",
-        "contentHash": "eYmoCZbx59ozjQAUZEv84jjkz8B0qLyKVSS02WDsBQNggT1i9FJbJjmHlTzI0yoJzgkhUJtfCFeG0rbXsva4Jw=="
+        "requested": "[0.1.1, )",
+        "resolved": "0.1.1",
+        "contentHash": "WjgxWpG8shW8RuC7AUZFbMCW92N5JbN/1cV5+POoqYuka4kz/JnKI2W72zTlvlp/jTfwdbGWEBFnkCuCDsh2Vg=="
       }
     }
   }
