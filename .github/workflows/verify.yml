@@ -1,9 +1,9 @@
 # Checks every track on every pull request and every push to main. The TypeScript
 # job installs from the lockfile and type-checks, the Python job installs the pinned
 # packages and type-checks, the Java job compiles, the Go job builds and vets, the .NET
-# job restores from the lockfile and builds, and the Rust job builds from the lockfile
-# and runs Clippy, so a dependency update or an edit that breaks one of those steps
-# fails here.
+# job restores from the lockfile and builds, the Rust job builds from the lockfile and
+# runs Clippy, and the PHP job installs from the lockfile and runs PHPStan, so a
+# dependency update or an edit that breaks one of those steps fails here.
 #
 # It makes no calls to LexQ. They need an API key and a deployed policy, and a pull
 # request from a fork is not given repository secrets.
@@ -144,3 +144,26 @@ jobs:
       # The compiler and Clippy report likely mistakes as warnings, such as a LexQ call that is
       # never awaited. Here they fail the job.
       - run: cargo clippy --locked -- -D warnings
+
+  php:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3" # the oldest PHP that lexq/lexq-php supports
+          coverage: none
+
+      # Fails when composer.lock no longer matches composer.json. composer install only warns
+      # about that as long as the locked versions still meet composer.json.
+      - run: composer validate --strict
+
+      - run: composer install --no-interaction --no-progress
+
+      # PHP checks types only in the code that runs, so `php artisan serve` starts the service
+      # even when the endpoint has type errors. This step reports them.
+      - run: vendor/bin/phpstan --no-progress
