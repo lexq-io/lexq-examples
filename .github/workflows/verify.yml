@@ -1,8 +1,9 @@
 # Checks every track on every pull request and every push to main. The TypeScript
 # job installs from the lockfile and type-checks, the Python job installs the pinned
-# packages and type-checks, the Java job compiles, the Go job builds and vets, and the
-# .NET job restores from the lockfile and builds, so a dependency update or an edit
-# that breaks one of those steps fails here.
+# packages and type-checks, the Java job compiles, the Go job builds and vets, the .NET
+# job restores from the lockfile and builds, and the Rust job builds from the lockfile
+# and runs Clippy, so a dependency update or an edit that breaks one of those steps
+# fails here.
 #
 # It makes no calls to LexQ. They need an API key and a deployed policy, and a pull
 # request from a fork is not given repository secrets.
@@ -121,3 +122,25 @@ jobs:
       # The compiler and the .NET analyzers report likely mistakes as warnings, such as an
       # await that is missing. Here they fail the build.
       - run: dotnet build --no-restore -warnaserror
+
+  rust:
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: rust
+    env:
+      # The oldest Rust that the lexq crate supports. Every cargo command below uses it.
+      RUSTUP_TOOLCHAIN: "1.85"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The runner comes with rustup and a newer Rust.
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+
+      # --locked fails when Cargo.lock no longer matches Cargo.toml, so CI builds with the
+      # versions a reader actually gets.
+      - run: cargo build --locked
+
+      # The compiler and Clippy report likely mistakes as warnings, such as a LexQ call that is
+      # never awaited. Here they fail the job.
+      - run: cargo clippy --locked -- -D warnings
